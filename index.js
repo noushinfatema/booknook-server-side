@@ -51,6 +51,32 @@ app.post("/books", verifyToken, async (req, res) => {
       const result = await booksCollection.insertOne(bookData);
       res.status(201).send(result);
     });
+
+    app.patch("/books/:id", verifyToken, async (req, res) => {
+      const { id } = req.params;
+      const updatedFields = { ...req.body };
+      delete updatedFields._id;
+
+      if (updatedFields.totalCopies !== undefined) {
+        updatedFields.totalCopies = Number(updatedFields.totalCopies);
+      }
+
+      const result = await booksCollection.updateOne(
+        { _id: new ObjectId(id), userEmail: req.user.email },
+        { $set: updatedFields }
+      );
+      res.send(result);
+    });
+
+    // 5. DELETE /books/:id — delete a book (private)
+    app.delete("/books/:id", verifyToken, async (req, res) => {
+      const { id } = req.params;
+      const result = await booksCollection.deleteOne({
+        _id: new ObjectId(id),
+        userEmail: req.user.email,
+      });
+      res.send(result);
+    });
     
 app.get("/", (req, res) => {
   res.send("Hello World from PH..");

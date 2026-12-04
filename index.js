@@ -18,8 +18,10 @@ export async function connectToMongoDB() {
   }
 }
 
-connectToMongoDB();
-
+const mongoClient = await connectToMongoDB();
+const db = mongoClient.db("BookNook");
+const booksCollection = db.collection("books");
+const borrowsCollection = db.collection("borrows");
 
 
 app.get("/", (req, res) => {

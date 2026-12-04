@@ -28,7 +28,15 @@ const db = mongoClient.db("BookNook");
 const booksCollection = db.collection("books");
 const borrowsCollection = db.collection("borrows");
 
-
+// 1. GET /books — get all books (public, newest first)
+    app.get("/books", async (req, res) => {
+      const books = await booksCollection
+        .find()
+        .sort({ createdAt: -1 })
+        .toArray();
+      res.send(books);
+    });
+    
 app.get("/", (req, res) => {
   res.send("Hello World from PH..");
 });

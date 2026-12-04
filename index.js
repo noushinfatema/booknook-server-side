@@ -5,18 +5,18 @@ import { MongoClient, ServerApiVersion, ObjectId } from "mongodb";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const app = express();
-const port = process.env.PORT || 8000;
+const port = process.env.PORT ;
 
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    origin: process.env.CLIENT_URL ,
     credentials: true,
   })
 );
 app.use(express.json());
 
 const JWKS = createRemoteJWKSet(
-  new URL(`${process.env.CLIENT_URL || "http://localhost:3000"}/api/auth/jwks`)
+  new URL(`${process.env.CLIENT_URL}/api/auth/jwks`)
 );
 
 const verifyToken = async (req, res, next) => {
@@ -34,7 +34,7 @@ const verifyToken = async (req, res, next) => {
 
   try {
     const { payload } = await jwtVerify(token, JWKS);
-    req.user = payload; // Attach decoded user info (email, name, sub)
+    req.user = payload; 
     next();
   } catch (error) {
     return res.status(401).send({ msg: "Unauthorized: Invalid token!" });

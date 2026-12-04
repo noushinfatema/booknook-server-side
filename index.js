@@ -39,6 +39,19 @@ app.get("/books/:id", verifyToken, async (req, res) => {
   if (!book) return res.status(404).send({ message: "Book not found" });
   res.send(book);
 });
+
+app.post("/books", verifyToken, async (req, res) => {
+      const totalCopies = Number(req.body.totalCopies) || 1;
+      const bookData = {
+        ...req.body,
+        totalCopies,
+        availableCopies: totalCopies,
+        createdAt: new Date().toISOString(),
+      };
+      const result = await booksCollection.insertOne(bookData);
+      res.status(201).send(result);
+    });
+    
 app.get("/", (req, res) => {
   res.send("Hello World from PH..");
 });

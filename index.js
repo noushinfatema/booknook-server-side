@@ -27,7 +27,7 @@ const verifyToken = (req, res, next) => {
     if (err) {
       return res.status(401).send({ message: "Unauthorized access: Invalid token" });
     }
-    req.user = decoded; // { email: ... }
+    req.user = decoded; 
     next();
   });
 };
@@ -46,7 +46,6 @@ async function run() {
     const booksCollection = db.collection("books");
     const borrowsCollection = db.collection("borrows");
 
-    // Issue JWT Token when user logs in on Next.js
     app.post("/jwt", (req, res) => {
       const { email } = req.body;
       if (!email) {
@@ -58,7 +57,6 @@ async function run() {
       res.send({ token });
     });
 
-    // 1. GET /books — get all books (public, newest first)
     app.get("/books", async (req, res) => {
       const books = await booksCollection
         .find()
@@ -67,7 +65,6 @@ async function run() {
       res.send(books);
     });
 
-    // 2. GET /books/:id — get one book (private)
     app.get("/books/:id", verifyToken, async (req, res) => {
       const { id } = req.params;
       if (!ObjectId.isValid(id)) {
@@ -78,7 +75,6 @@ async function run() {
       res.send(book);
     });
 
-    // 3. POST /books — add a book with totalCopies & availableCopies (private)
     app.post("/books", verifyToken, async (req, res) => {
       const totalCopies = Number(req.body.totalCopies) || 1;
       const bookData = {
@@ -91,7 +87,6 @@ async function run() {
       res.status(201).send(result);
     });
 
-    // 4. PATCH /books/:id — update a book (private)
     app.patch("/books/:id", verifyToken, async (req, res) => {
       const { id } = req.params;
       const updatedFields = { ...req.body };
@@ -108,7 +103,6 @@ async function run() {
       res.send(result);
     });
 
-    // 5. DELETE /books/:id — delete a book (private)
     app.delete("/books/:id", verifyToken, async (req, res) => {
       const { id } = req.params;
       const result = await booksCollection.deleteOne({
@@ -118,12 +112,10 @@ async function run() {
       res.send(result);
     });
 
-    // 6. POST /borrows — borrow a book (No Double Borrow + $inc -1 copies)
     app.post("/borrows", verifyToken, async (req, res) => {
       const { bookId, bookTitle, bookImage, borrowDate, returnDate } = req.body;
       const userEmail = req.user.email;
 
-      // Challenge 2: Prevent borrowing the same book twice at the same time
       const alreadyBorrowed = await borrowsCollection.findOne({
         bookId,
         userEmail,
@@ -134,7 +126,6 @@ async function run() {
           .send({ message: "You have already borrowed this book!" });
       }
 
-      // Challenge 1: Check available copies before borrowing
       const book = await booksCollection.findOne({ _id: new ObjectId(bookId) });
       if (!book || (book.availableCopies ?? book.totalCopies ?? 0) <= 0) {
         return res
@@ -142,7 +133,6 @@ async function run() {
           .send({ message: "No copies available to borrow." });
       }
 
-      // Insert borrow record
       const borrowResult = await borrowsCollection.insertOne({
         bookId,
         bookTitle,
@@ -152,7 +142,6 @@ async function run() {
         returnDate,
       });
 
-      // Decrease availableCopies by 1 using $inc
       await booksCollection.updateOne(
         { _id: new ObjectId(bookId) },
         { $inc: { availableCopies: -1 } }
@@ -161,7 +150,6 @@ async function run() {
       res.status(201).send(borrowResult);
     });
 
-    // 7. GET /borrows — get borrows of logged-in user (private)
     app.get("/borrows", verifyToken, async (req, res) => {
       const borrows = await borrowsCollection
         .find({ userEmail: req.user.email })
@@ -170,7 +158,6 @@ async function run() {
       res.send(borrows);
     });
 
-    // 8. DELETE /borrows/:id — return a book & increase copies by 1 with $inc
     app.delete("/borrows/:id", verifyToken, async (req, res) => {
       const { id } = req.params;
 
@@ -188,7 +175,6 @@ async function run() {
         userEmail: req.user.email,
       });
 
-      // Increase availableCopies by 1 using $inc
       if (deleteResult.deletedCount > 0 && borrowRecord.bookId) {
         await booksCollection.updateOne(
           { _id: new ObjectId(borrowRecord.bookId) },

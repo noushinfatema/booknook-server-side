@@ -1,8 +1,8 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import jwt from "jsonwebtoken";
 import { MongoClient, ServerApiVersion, ObjectId } from "mongodb";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const app = express();
 const port = process.env.PORT || 8000;
@@ -15,21 +15,30 @@ app.use(
 );
 app.use(express.json());
 
-// Middleware: Verify JWT Token
-const verifyToken = (req, res, next) => {
+const JWKS = createRemoteJWKSet(
+  new URL(`${process.env.CLIENT_URL || "http://localhost:3000"}/api/auth/jwks`)
+);
+
+const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).send({ message: "Unauthorized access: No token" });
+
+  if (!authHeader) {
+    return res.status(401).send({ msg: "Unauthorized!" });
   }
 
   const token = authHeader.split(" ")[1];
-  jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-    if (err) {
-      return res.status(401).send({ message: "Unauthorized access: Invalid token" });
-    }
-    req.user = decoded; 
+
+  if (!token) {
+    return res.status(401).send({ msg: "Unauthorized!" });
+  }
+
+  try {
+    const { payload } = await jwtVerify(token, JWKS);
+    req.user = payload; // Attach decoded user info (email, name, sub)
     next();
-  });
+  } catch (error) {
+    return res.status(401).send({ msg: "Unauthorized: Invalid token!" });
+  }
 };
 
 const client = new MongoClient(process.env.MONGODB_URI, {
@@ -45,17 +54,6 @@ async function run() {
     const db = client.db("bookNookDB");
     const booksCollection = db.collection("books");
     const borrowsCollection = db.collection("borrows");
-
-    app.post("/jwt", (req, res) => {
-      const { email } = req.body;
-      if (!email) {
-        return res.status(400).send({ message: "Email is required" });
-      }
-      const token = jwt.sign({ email }, process.env.JWT_SECRET, {
-        expiresIn: "7d",
-      });
-      res.send({ token });
-    });
 
     app.get("/books", async (req, res) => {
       const books = await booksCollection
@@ -158,6 +156,7 @@ async function run() {
       res.send(borrows);
     });
 
+   
     app.delete("/borrows/:id", verifyToken, async (req, res) => {
       const { id } = req.params;
 
@@ -189,7 +188,7 @@ async function run() {
       res.send("BookNook Server is running on port 8000!");
     });
   } finally {
-   
+    
   }
 }
 run().catch(console.dir);
